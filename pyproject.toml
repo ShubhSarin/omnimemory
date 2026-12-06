@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "omnimemory"
+version = "0.2.0"
+description = "Local Temporal Graph Memory & Surgical Vault MCP Server for Autonomous Agents"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+  "mcp>=1.9",
+  "networkx>=3",
+  "numpy>=1.26",
+  "click>=8",
+  "pyyaml>=6",
+  "tomli>=2; python_version < '3.11'",
+]
+
+[project.optional-dependencies]
+dense = [
+  "fastembed>=0.3",
+  "onnxruntime>=1.17",
+]
+test = [
+  "pytest>=8",
+  "pytest-asyncio>=0.23",
+]
+all = [
+  "omnimemory[dense,test]",
+]
+
+[project.scripts]
+omnimemory = "omnimemory.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["omnimemory*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
