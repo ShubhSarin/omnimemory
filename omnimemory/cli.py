@@ -123,18 +123,14 @@ def serve(vault: str, transport: str, host: str, port: int, tailscale: bool) -> 
         from omnimemory.tailscale.serve import expose
 
         click.echo(json.dumps({"tailscale_serve": expose(port), "mesh": mesh_info(port)}, indent=2))
-    from omnimemory.server import mcp as _mcp
-
     if transport == "stdio":
+        from omnimemory.server import mcp as _mcp
+
         _mcp.run(transport="stdio")
     else:
-        if hasattr(_mcp, "settings"):
-            _mcp.settings.host = host
-            _mcp.settings.port = port
-        try:
-            _mcp.run(transport="streamable-http")
-        except TypeError:
-            _mcp.run(transport="sse")
+        from omnimemory.server import run_http
+
+        run_http(host=host, port=port)
 
 
 @cli.command("config-gen")

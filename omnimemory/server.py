@@ -314,6 +314,21 @@ def sync_vault(message: str = "omnimemory: sync") -> str:
     return ops.sync_vault(message=message)
 
 
+def run_http(host: str = "127.0.0.1", port: int = 8766) -> None:
+    try:
+        mcp.run(transport="streamable-http", host=host, port=port)
+    except TypeError:
+        if hasattr(mcp, "settings"):
+            if hasattr(mcp.settings, "host"):
+                mcp.settings.host = host
+            if hasattr(mcp.settings, "port"):
+                mcp.settings.port = port
+        try:
+            mcp.run(transport="streamable-http")
+        except TypeError:
+            mcp.run(transport="sse")
+
+
 def main() -> None:
     import argparse
 
@@ -329,16 +344,7 @@ def main() -> None:
     if args.transport == "stdio":
         mcp.run(transport="stdio")
     else:
-        if hasattr(mcp, "settings"):
-            mcp.settings.host = args.host
-            mcp.settings.port = args.port
-        try:
-            mcp.run(transport="streamable-http")
-        except TypeError:
-            try:
-                mcp.run(transport="sse")
-            except TypeError:
-                mcp.run()
+        run_http(host=args.host, port=args.port)
 
 
 if __name__ == "__main__":
