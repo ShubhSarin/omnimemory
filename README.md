@@ -1,11 +1,11 @@
 # OmniMemory — Local Temporal Graph Memory & Surgical Vault MCP Server
 
-Lightweight, zero-token-leakage local memory engine and Model Context Protocol (MCP) server for autonomous coding agents.
+Persistent, local, **0 GPU VRAM** memory engine and Model Context Protocol (MCP) server (**<15 ms/query**) for **Claude Code, OpenCode, Cursor**, and any MCP-compatible coding agent.
 Bridges **exact lexical search** (SQLite FTS5 BM25), **pluggable local semantic retrieval** (`fastembed` ONNX, HTTP `/v1/embeddings` for `llama.cpp`/Ollama, or zero-ML fallback), **temporal link-graph ranking** (NetworkX Personalized PageRank with exponential decay over frontmatter `updated:` dates), and **config-driven surgical Markdown curation**.
 
 ```text
  ┌──────────────────────────────────┐
- │    Agent Harness / MCP Client    │  Antigravity · Claude Code · OpenCode · Hermes
+ │    Agent Harness / MCP Client    │  Claude Code · OpenCode · Cursor · Antigravity
  └────────────────┬─────────────────┘
                   │ MCP Tool Call (search, get_context, patch_note, move_note, ...)
                   ▼
