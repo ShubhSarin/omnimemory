@@ -1,6 +1,6 @@
 # OmniMemory — Local Temporal Graph Memory & Surgical Vault MCP Server
 
-Persistent, local, **0 GPU VRAM** memory engine and Model Context Protocol (MCP) server (**<15 ms/query**) for **Claude Code, OpenCode, Cursor**, and any MCP-compatible coding agent.
+Persistent, local, **0 GPU VRAM** memory engine and Model Context Protocol (MCP) server (**0.75 ms BM25 · ~10 ms hash-hybrid · ~183 ms CPU ONNX-hybrid**) for **Claude Code, OpenCode, Cursor**, and any MCP-compatible coding agent.
 Bridges **exact lexical search** (SQLite FTS5 BM25), **pluggable local semantic retrieval** (`fastembed` ONNX, HTTP `/v1/embeddings` for `llama.cpp`/Ollama, or zero-ML fallback), **temporal link-graph ranking** (NetworkX Personalized PageRank with exponential decay over frontmatter `updated:` dates), and **config-driven surgical Markdown curation**.
 
 ```text
@@ -32,6 +32,19 @@ Bridges **exact lexical search** (SQLite FTS5 BM25), **pluggable local semantic 
                   ▼
            Markdown / JSON recall
 ```
+
+## Why OmniMemory?
+
+| Capability | OmniMemory | Mem0 (`mem0ai/mem0`) | Basic Memory (`basicmachines-co/basic-memory`) | Plain Markdown / SQLite RAG |
+| --- | --- | --- | --- | --- |
+| **Local-only** | Yes (optional Tailscale HTTP mesh; no cloud) | Optional (Cloud-first; OSS library / Docker self-host) | Yes (AGPL-3.0 local-first; optional Cloud) | Yes |
+| **GPU / API requirement** | None (CPU ONNX `bge-small-en-v1.5`; optional HTTP `/v1/embeddings` or zero-ML fallback) | LLM + embedding API key by default (or local Ollama + Qdrant) | None for local install (Python/`uv`; optional Milvus / cross-encoder) | Depends on embedder (none if FTS-only) |
+| **Storage format** | Plain Markdown + single SQLite DB (FTS5 + BLOB vectors) | Vector DB (e.g., Qdrant) + optional Neo4j + SQL metadata | Plain Markdown + SQLite (FTS5 + `sqlite-vec`) | Markdown chunks + SQLite/vector index |
+| **Hybrid BM25 + dense** | Yes (FTS5 BM25 + cosine, linear fusion; RRF mode included) | Yes (`mem0ai[nlp]` adds BM25 + semantic + entity linking) | Yes (title-weighted FTS5 BM25 + `sqlite-vec`) | Typically dense-only or FTS5-only |
+| **Temporal decay** | Yes (`exp(-λ·age_days)` over frontmatter `updated:`/`date:`/`created:`) | Partial (dated instances/plans; no frontmatter decay) | No decay (valid-time qualifiers & date filters instead) | No |
+| **Graph / PageRank ranking** | Yes (NetworkX Personalized PageRank over `[[wikilinks]]`) | Entity/graph linking (optional Neo4j; no PageRank documented) | Knowledge graph (wikilinks & observations; no PageRank documented) | No |
+| **Surgical Markdown editing** | Yes (`patch_note`, `upsert_section`, `update_frontmatter`, `move_note` with wikilink rewrite, `archive_note`) | No (memory/fact records via SDK/API) | Yes (`bm_edit` section/find-replace/metadata edits) | No (usually read-only) |
+| **MCP server** | Built-in (`stdio`, `streamable-http`) | Official MCP targets Mem0 Cloud; self-hosted uses third-party servers | Built-in (MCP-native) | Custom |
 
 ## Scoring
 
@@ -128,14 +141,18 @@ omnimemory config-gen --target hermes --vault /path/to/vault --use-tailscale
 
 ## Synthetic Ablation Benchmark
 
-Reproduce anytime via `omnimemory benchmark --synthetic` (evaluates exact error-code recall, temporal supersession via frontmatter `updated:`, graph hub authority, and conceptual queries using local ONNX `BAAI/bge-small-en-v1.5`):
+Reproduce anytime via `omnimemory benchmark --synthetic`. This is a **small sanity/ablation check** (**9 synthetic docs / 10 chunks / 7 queries** across `exact_code`, `temporal`, `graph_hub`, and `conceptual`), not a generalizable retrieval leaderboard.
 
-| Mode | Recall@1 | Recall@3 | MRR |
-|---|---:|---:|---:|
-| `bm25` (lexical only) | 0.714 | 1.000 | 0.857 |
-| `dense` (`bge-small-en-v1.5` ONNX) | 0.857 | 1.000 | 0.905 |
-| `rrf` (BM25 + Dense, no decay/PPR) | 0.571 | 1.000 | 0.786 |
-| **`hybrid` (BM25 + Dense + Decay + PPR)** | **1.000** | **1.000** | **1.000** |
+Measured with local CPU-only ONNX `BAAI/bge-small-en-v1.5` (`111.9 MB` RSS, **`0 MB` VRAM**, `1.38 s` warm index time):
+
+| Mode | Recall@1 | Recall@3 | MRR | p50 (ms) | p95 (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `bm25` (lexical only) | 0.714 | 1.000 | 0.857 | 0.75 | 1.71 |
+| `dense` (`bge-small-en-v1.5` ONNX) | 0.857 | 1.000 | 0.905 | 125.64 | 177.46 |
+| `rrf` (BM25 + Dense, no decay/PPR) | 0.571 | 1.000 | 0.786 | 140.58 | 248.62 |
+| **`hybrid` (BM25 + Dense + Decay + PPR)** | **1.000** | **1.000** | **1.000** | **182.99** | **230.94** |
+
+Zero-ML `hash` fallback (warm, no `fastembed`/`onnxruntime`; `65.85 ms` index time): `bm25` `0.73 ms` p50, `hash-hybrid` **`10.08 ms` p50 / `10.36 ms` p95** (first cold `hybrid` call has a one-time `networkx.pagerank` / `scipy` import cost).
 
 ## Verification
 
